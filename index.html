@@ -1,0 +1,2213 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام إدارة درجات التلاميذ | Student Grades Management System</title>
+<!-- Bootstrap CSS -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<!-- Font Awesome -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<!-- jsPDF AutoTable -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+<!-- SheetJS for Excel Export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<style>
+:root {
+  --primary-color: #2c3e50;
+  --secondary-color: #3498db;
+  --success-color: #27ae60;
+  --danger-color: #e74c3c;
+  --warning-color: #f39c12;
+}
+body {
+  font-family: 'Cairo', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background-color: #f8f9fa;
+  padding-top: 20px;
+  padding-bottom: 50px;
+}
+.header {
+  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+  color: white;
+  padding: 20px;
+  border-radius: 10px;
+  margin-bottom: 30px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+.controls {
+  background-color: white;
+  padding: 15px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  margin-bottom: 20px;
+}
+.class-badge {
+  cursor: pointer;
+  transition: all 0.3s;
+  font-size: 14px;
+  margin: 5px;
+  border-radius: 8px;
+  padding: 10px 15px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.class-badge:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+}
+.class-badge.active {
+  background-color: var(--primary-color) !important;
+  border: 2px solid var(--secondary-color);
+}
+.student-row:hover {
+  background-color: #f1f8ff !important;
+}
+.subject-header {
+  background-color: #e9ecef;
+  font-weight: bold;
+  text-align: center;
+  vertical-align: middle !important;
+  font-size: 12px;
+}
+.export-btn {
+  background: linear-gradient(to right, var(--success-color), #2ecc71);
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 5px;
+  font-weight: bold;
+  transition: all 0.3s;
+}
+.export-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(39, 174, 96, 0.3);
+}
+.btn-excel {
+  background: linear-gradient(to right, #217346, #1d6f42);
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 5px;
+  font-weight: bold;
+  transition: all 0.3s;
+}
+.btn-excel:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(33, 115, 70, 0.3);
+}
+.coef-badge {
+  background-color: var(--secondary-color);
+  color: white;
+  font-size: 0.7rem;
+  margin-right: 3px;
+  border-radius: 8px;
+  padding: 1px 6px;
+  display: inline-block;
+}
+.modal-header {
+  background-color: var(--primary-color);
+  color: white;
+}
+input[type="number"] {
+  text-align: center;
+}
+.table th {
+  vertical-align: middle;
+  padding: 8px 4px;
+}
+.table td {
+  vertical-align: middle;
+  padding: 6px 4px;
+}
+.grade-input {
+  min-width: 65px;
+  max-width: 75px;
+  margin: 0 auto;
+  font-size: 12px;
+  padding: 4px 2px;
+  height: 30px;
+}
+.total-cell, .average-cell {
+  font-weight: bold;
+  text-align: center;
+  font-size: 13px;
+}
+.average-cell.excellent { color: var(--success-color); }
+.average-cell.good { color: #3498db; }
+.average-cell.weak { color: var(--warning-color); }
+.average-cell.fail { color: var(--danger-color); }
+.card {
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+  border: none;
+  margin-bottom: 20px;
+}
+.card-header {
+  border-radius: 10px 10px 0 0 !important;
+  font-weight: bold;
+}
+.form-control:focus, .form-select:focus {
+  border-color: var(--secondary-color);
+  box-shadow: 0 0 0 0.25rem rgba(52, 152, 219, 0.25);
+}
+.btn-primary {
+  background-color: var(--secondary-color);
+  border-color: var(--secondary-color);
+}
+.btn-primary:hover {
+  background-color: #2980b9;
+  border-color: #2980b9;
+}
+.btn-danger {
+  background-color: var(--danger-color);
+  border-color: var(--danger-color);
+}
+.btn-success {
+  background-color: var(--success-color);
+  border-color: var(--success-color);
+}
+.alert-info {
+  background-color: #e8f4fc;
+  border-color: var(--secondary-color);
+  color: var(--primary-color);
+}
+.loading {
+  display: none;
+  text-align: center;
+  padding: 20px;
+}
+.spinner {
+  border: 4px solid #f3f3f3;
+  border-top: 4px solid var(--secondary-color);
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  animation: spin 1s linear infinite;
+  margin: 0 auto 10px;
+}
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: #6c757d;
+}
+.empty-state i {
+  font-size: 3rem;
+  margin-bottom: 15px;
+  color: #dee2e6;
+}
+.language-switcher {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+}
+.language-switcher .btn {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.abbreviation-key {
+  background-color: #f8f9fa;
+  border-radius: 5px;
+  padding: 10px;
+  margin-top: 10px;
+  font-size: 12px;
+  border: 1px solid #dee2e6;
+}
+.abbreviation-item {
+  display: inline-block;
+  margin: 2px 5px;
+  padding: 2px 6px;
+  background-color: #e9ecef;
+  border-radius: 3px;
+  font-size: 11px;
+}
+.subject-abbr {
+  font-weight: bold;
+  color: var(--primary-color);
+  background-color: #e8f4fc;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 11px;
+}
+@media (max-width: 768px) {
+  .controls .row > div { margin-bottom: 10px; }
+  .controls .btn { width: 100%; margin-bottom: 5px; }
+  .table-responsive { font-size: 11px; }
+  .grade-input { min-width: 50px; max-width: 60px; padding: 2px; font-size: 11px; height: 26px; }
+  .class-badge { width: 100%; margin: 5px 0; }
+  .language-switcher { position: relative; top: 0; left: 0; margin-bottom: 10px; text-align: center; }
+}
+.horizontal-scroll-container {
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  padding: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #3498db transparent;
+}
+.horizontal-scroll-container::-webkit-scrollbar {
+  height: 8px;
+}
+.horizontal-scroll-container::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 4px;
+}
+.horizontal-scroll-container::-webkit-scrollbar-thumb {
+  background: #3498db;
+  border-radius: 4px;
+}
+#classesList > .class-badge,
+#classesList > .empty-state {
+  flex: 0 0 auto;
+  margin: 0 8px;
+}
+[contenteditable="true"] {
+  background-color: #fff9e6;
+  cursor: text;
+  outline: 1px solid transparent;
+  transition: outline 0.1s;
+  padding: 2px 4px;
+  border-radius: 3px;
+  min-width: 50px;
+}
+[contenteditable="true"]:hover { background-color: #fff3cd; }
+[contenteditable="true"]:focus {
+  outline: 2px solid #3498db;
+  background-color: #fff;
+}
+.editable-name, .editable-rim {
+  border: 2px solid #3498db !important;
+  border-radius: 4px;
+  background-color: #fff9e6;
+}
+.editable-name:hover, .editable-rim:hover { background-color: #fff3cd; }
+.editable-name:focus, .editable-rim:focus {
+  outline: 2px solid #3498db !important;
+  background-color: #fff;
+}
+.search-container {
+  background-color: white;
+  padding: 15px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  margin-bottom: 20px;
+}
+.search-box {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.search-input {
+  min-width: 120px;
+  max-width: 150px;
+}
+.search-btn {
+  background: linear-gradient(to right, var(--warning-color), #f1c40f);
+  color: white;
+  border: none;
+  padding: 8px 20px;
+  border-radius: 5px;
+  font-weight: bold;
+  transition: all 0.3s;
+}
+.search-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(243, 156, 18, 0.3);
+}
+.search-highlight {
+  background-color: #fff9c4 !important;
+  animation: highlight-pulse 1.5s ease-in-out 3;
+}
+@keyframes highlight-pulse {
+  0%, 100% { background-color: #fff9c4; }
+  50% { background-color: #ffe082; }
+}
+td.text-center.fw-bold {
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  background-color: #e8f4fc;
+  position: relative;
+}
+td.text-center.fw-bold::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  background-color: var(--secondary-color);
+  border-radius: 50%;
+  opacity: 0.15;
+  z-index: 0;
+}
+td.text-center.fw-bold span {
+  position: relative;
+  z-index: 1;
+}
+td[contenteditable="true"] {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 200px;
+  height: 38px;
+  line-height: 28px;
+  padding: 4px 8px !important;
+  transition: all 0.2s;
+}
+td[contenteditable="true"][data-editable="false"] {
+  background-color: #fff9e6;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+td[contenteditable="true"][data-editable="false"]:hover {
+  background-color: #fff9e6 !important;
+}
+td[contenteditable="true"][data-editable="true"] {
+  background-color: #fff3cd !important;
+  outline: 2px solid #3498db !important;
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.single-export-container {
+  border-top: 1px solid #eee;
+  padding-top: 15px;
+  margin-top: 15px;
+}
+/* مؤشر المزامنة */
+.sync-indicator {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: white;
+  padding: 8px 15px;
+  border-radius: 20px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  font-size: 12px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sync-indicator.syncing {
+  background: #fff3cd;
+  color: #856404;
+}
+.sync-indicator.synced {
+  background: #d4edda;
+  color: #155724;
+}
+.sync-indicator.error {
+  background: #f8d7da;
+  color: #721c24;
+}
+.sync-indicator i {
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+</style>
+</head>
+<body>
+
+<!-- مؤشر حالة المزامنة -->
+<div class="sync-indicator" id="syncIndicator">
+  <i class="fas fa-cloud"></i>
+  <span id="syncStatus">جاري الاتصال...</span>
+</div>
+
+<div class="language-switcher">
+  <div class="btn-group" role="group">
+    <button type="button" class="btn btn-outline-primary active" id="langAr">العربية</button>
+    <button type="button" class="btn btn-outline-primary" id="langFr">Français</button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="header text-center">
+    <h1><i class="fas fa-graduation-cap"></i> <span id="appTitle">نظام إدارة درجات التلاميذ</span></h1>
+    <p class="lead" id="appSubtitle">إدارة درجات التلاميذ وتصدير النتائج على نموذج موحد</p>
+    <small class="text-white-50">🔓 وضع عام - البيانات مشتركة بين جميع المستخدمين</small>
+  </div>
+
+  <div class="controls">
+    <div class="row align-items-center">
+      <div class="col-md-4">
+        <button class="btn btn-primary mb-2 mb-md-0" id="addClassBtn">
+          <i class="fas fa-plus"></i> <span id="addClassText">إضافة فصل جديد</span>
+        </button>
+        <button class="btn btn-success" id="addStudentBtn">
+          <i class="fas fa-user-plus"></i> <span id="addStudentText">إضافة تلميذ</span>
+        </button>
+      </div>
+      <div class="col-md-4 text-center">
+        <h4 id="currentClassTitle" class="mb-0">الفصل: غير محدد</h4>
+      </div>
+      <div class="col-md-4 text-end">
+        <button class="export-btn mb-2 mb-md-0" id="exportPdfBtn">
+          <i class="fas fa-file-pdf"></i> <span id="exportPdfText">تصدير PDF</span>
+        </button>
+        <button class="btn-excel" id="exportExcelBtn">
+          <i class="fas fa-file-excel"></i> <span id="exportExcelText">تصدير Excel</span>
+        </button>
+      </div>
+    </div>
+    <div class="single-export-container">
+      <div class="row align-items-center">
+        <div class="col-md-8">
+          <label class="form-label mb-1"><i class="fas fa-user"></i> <span id="singleExportLabel">تصدير كشف تلميذ واحد</span></label>
+          <div class="input-group">
+            <input type="number" class="form-control" id="singleStudentNumber" min="1" placeholder="رقم الترتيب">
+            <button class="btn btn-warning" id="exportSinglePdfBtn">
+              <i class="fas fa-file-pdf"></i> PDF
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="search-container">
+    <div class="search-box">
+      <div>
+        <label class="form-label mb-1"><i class="fas fa-search"></i> <span id="searchPositionLabel">رقم الترتيب</span></label>
+        <input type="number" class="form-control search-input" id="searchPosition" min="1" placeholder="مثال: 5">
+      </div>
+      <div>
+        <label class="form-label mb-1"><i class="fas fa-book"></i> <span id="searchSubjectLabel">المادة</span></label>
+        <select class="form-select search-input" id="searchSubject">
+          <option value="" id="searchSubjectAll">جميع المواد</option>
+        </select>
+      </div>
+      <div style="align-self: flex-end;">
+        <button class="search-btn" id="searchBtn">
+          <i class="fas fa-search"></i> <span id="searchBtnText">بحث</span>
+        </button>
+        <button class="btn btn-secondary" id="clearSearchBtn" style="display: none;">
+          <i class="fas fa-times"></i> <span id="clearSearchText">مسح</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header bg-secondary text-white">
+      <h5 class="mb-0"><i class="fas fa-chalkboard"></i> <span id="classesTitle">الفصول الدراسية</span></h5>
+    </div>
+    <div class="card-body p-0">
+      <div class="horizontal-scroll-container">
+        <div id="classesList" class="d-flex flex-nowrap align-items-stretch">
+          <div class="empty-state w-100 py-4">
+            <i class="fas fa-chalkboard"></i>
+            <p id="noClassesText">لا توجد فصول. أضف فصلًا جديدًا لتبدأ.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- القسم الخاص بمعلومات التلميذ (تم نقله إلى الأعلى) -->
+  <div class="row">
+    <div class="col-md-6">
+      <div class="card">
+        <div class="card-header bg-primary text-white">
+          <i class="fas fa-user-graduate"></i> <span id="studentInfoTitle">معلومات التلميذ المحدد</span>
+        </div>
+        <div class="card-body">
+          <p id="studentInfo" class="text-muted">لم يتم تحديد تلميذ</p>
+          <div class="row">
+            <div class="col-6">
+              <div class="alert alert-success">
+                <h6 class="alert-heading" id="totalText">المجموع</h6>
+                <p class="mb-0 fs-4 fw-bold" id="totalDisplay">0.00</p>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="alert alert-info">
+                <h6 class="alert-heading" id="averageText">المعدل</h6>
+                <p class="mb-0 fs-4 fw-bold" id="averageDisplay">0.00</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card">
+        <div class="card-header bg-success text-white">
+          <i class="fas fa-chart-bar"></i> <span id="statisticsTitle">إحصائيات الفصل</span>
+        </div>
+        <div class="card-body">
+          <div class="row">
+            <div class="col-6">
+              <div class="alert alert-secondary">
+                <h6 class="alert-heading" id="studentsCountText">عدد التلاميذ</h6>
+                <p class="mb-0 fs-4 fw-bold" id="studentsCount">0</p>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="alert alert-warning">
+                <h6 class="alert-heading" id="subjectsCountText">عدد المواد</h6>
+                <p class="mb-0 fs-4 fw-bold" id="subjectsCount">0</p>
+              </div>
+            </div>
+          </div>
+          <div class="row mt-2">
+            <div class="col-6">
+              <p><strong id="highestAvgText">أعلى معدل:</strong> <span id="highestAverage" class="fw-bold">0.00</span></p>
+            </div>
+            <div class="col-6">
+              <p><strong id="lowestAvgText">أدنى معدل:</strong> <span id="lowestAverage" class="fw-bold">0.00</span></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- جدول الدرجات (تم نقله إلى الأسفل) -->
+  <div class="card">
+    <div class="card-header bg-primary text-white">
+      <h5 class="mb-0"><i class="fas fa-table"></i> <span id="gradesTableTitle">جدول الدرجات</span></h5>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-bordered table-striped mb-0" id="gradesTable">
+          <thead id="tableHeader"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p id="loadingText">جاري معالجة البيانات...</p>
+  </div>
+
+  <!-- Modal: إضافة فصل -->
+  <div class="modal fade" id="addClassModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fas fa-plus-circle"></i> <span id="addClassModalTitle">إضافة فصل جديد</span></h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row">
+            <div class="col-md-6">
+              <div class="mb-3">
+                <label for="className" class="form-label" id="classNameLabel">اسم الفصل</label>
+                <input type="text" class="form-control" id="className" placeholder="مثال: ثانية علوم" required>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="mb-3">
+                <label for="classNumber" class="form-label" id="classNumberLabel">رقم الفصل</label>
+                <input type="number" class="form-control" id="classNumber" min="1" placeholder="مثال: 1" required>
+              </div>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" id="subjectsLabel">المواد الدراسية وضواربها (0-8)</label>
+            <div class="alert alert-info">
+              <small><i class="fas fa-info-circle"></i> <span id="coefficientInfo">كل مادة لها ضارب من 0 إلى 8. الضارب 0 يعني أن المادة غير محسوبة في المعدل.</span></small>
+            </div>
+            <div id="subjectsContainer"></div>
+            <div class="text-center mt-3">
+              <button type="button" class="btn btn-sm btn-secondary" id="addSubjectBtn">
+                <i class="fas fa-plus"></i> <span id="addSubjectText">إضافة مادة جديدة</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-warning" id="resetSubjectsBtn">
+                <i class="fas fa-redo"></i> <span id="resetSubjectsText">إعادة تعيين المواد</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="cancelBtn">إلغاء</button>
+          <button type="button" class="btn btn-primary" id="saveClassBtn">حفظ الفصل</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: إضافة تلميذ -->
+  <div class="modal fade" id="addStudentModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fas fa-user-plus"></i> <span id="addStudentModalTitle">إضافة تلاميذ جدد</span></h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="studentCount" class="form-label" id="studentCountLabel">عدد التلاميذ</label>
+            <input type="number" class="form-control" id="studentCount" min="1" value="1" required>
+            <div class="form-text text-muted" id="numberingHint">
+              سيتم إنشاء تلاميذ بأسماء وأرقام فارغة. يمكنك تعبئتها لاحقاً داخل الجدول.
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="studentClass" class="form-label" id="studentClassLabel">الفصل</label>
+            <select class="form-select" id="studentClass" required>
+              <option value="" id="chooseClassOption">اختر الفصل</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="cancelBtn2">إلغاء</button>
+          <button type="button" class="btn btn-primary" id="saveStudentBtn">إضافة التلاميذ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: تأكيد الحذف -->
+  <div class="modal fade" id="confirmModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header bg-warning">
+          <h5 class="modal-title text-white" id="confirmModalTitle">تأكيد العملية</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="confirmModalBody"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="cancelConfirmBtn">إلغاء</button>
+          <button type="button" class="btn btn-danger" id="confirmDeleteBtn">حذف</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ============================================
+// ⚙️ إعدادات Firebase - تم استبدالها بالبيانات المطلوبة
+// ============================================
+const firebaseConfig = {
+  apiKey: "AIzaSyCD_RLKUUHBfE7a-y-xSgpDs1TvXFsnIhM",
+  authDomain: "kitabirim.firebaseapp.com",
+  projectId: "kitabirim",
+  storageBucket: "kitabirim.appspot.com",
+  messagingSenderId: "714089586542",
+  appId: "1:714089586542:web:xxxxx",
+  databaseURL: "https://kitabirim-default-rtdb.firebaseio.com"
+};
+
+// تهيئة Firebase
+let db;
+try {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.firestore();
+  console.log('✅ Firebase initialized successfully');
+} catch (e) {
+  console.warn('⚠️ Firebase غير مهيأ - سيتم استخدام التخزين المحلي فقط', e);
+}
+
+// ============================================
+// 📊 بيانات التطبيق الأساسية
+// ============================================
+const appData = {
+  classes: [],
+  students: [],
+  currentClassId: null,
+  currentLanguage: 'ar',
+  useFirebase: typeof firebase !== 'undefined' && db,
+  subjects: [
+    { code: 'AR', name: { ar: 'اللغة العربية', fr: 'Arabe' }, abbr: 'AR' },
+    { code: 'IR', name: { ar: 'التربية الإسلامية', fr: 'Éducation islamique' }, abbr: 'IR' },
+    { code: 'HG', name: { ar: 'التاريخ والجغرافيا', fr: 'Histoire' }, abbr: 'HG' },
+    { code: 'SN', name: { ar: 'العلوم الطبيعية', fr: 'Sciences' }, abbr: 'SN' },
+    { code: 'PH', name: { ar: 'الفلسفة', fr: 'Philosophie' }, abbr: 'PH' },
+    { code: 'IC', name: { ar: 'التربية المدنية', fr: 'Éducation civique' }, abbr: 'IC' },
+    { code: 'Fr', name: { ar: 'اللغة الفرنسية', fr: 'Français' }, abbr: 'Fr' },
+    { code: 'MA', name: { ar: 'الرياضيات', fr: 'Mathématiques' }, abbr: 'MA' },
+    { code: 'TI', name: { ar: 'التكنولوجيا', fr: 'Technologie' }, abbr: 'TI' },
+    { code: 'PC', name: { ar: 'الفيزياء والكيمياء', fr: 'Physique' }, abbr: 'PC' },
+    { code: 'Ang', name: { ar: 'اللغة الإنجليزية', fr: 'Anglais' }, abbr: 'Ang' },
+    { code: 'EPS', name: { ar: 'التربية البدنية', fr: 'EPS' }, abbr: 'EPS' }
+  ],
+  defaultCoefficient: 2,
+  translations: {
+    ar: {
+      appTitle: 'نظام إدارة درجات التلاميذ',
+      appSubtitle: 'إدارة درجات التلاميذ وتصدير النتائج على نموذج موحد',
+      addClassText: 'إضافة فصل جديد',
+      addStudentText: 'إضافة تلميذ',
+      exportPdfText: 'تصدير PDF',
+      exportExcelText: 'تصدير Excel',
+      classesTitle: 'الفصول الدراسية',
+      gradesTableTitle: 'جدول الدرجات',
+      studentInfoTitle: 'معلومات التلميذ المحدد',
+      statisticsTitle: 'إحصائيات الفصل',
+      totalText: 'المجموع',
+      averageText: 'المعدل',
+      studentsCountText: 'عدد التلاميذ',
+      subjectsCountText: 'عدد المواد',
+      highestAvgText: 'أعلى معدل',
+      lowestAvgText: 'أدنى معدل',
+      loadingText: 'جاري معالجة البيانات...',
+      noClassesText: 'لا توجد فصول. أضف فصلًا جديدًا لتبدأ.',
+      addClassModalTitle: 'إضافة فصل جديد',
+      classNameLabel: 'اسم الفصل',
+      classNumberLabel: 'رقم الفصل',
+      subjectsLabel: 'المواد الدراسية وضواربها (0-8)',
+      coefficientInfo: 'كل مادة لها ضارب من 0 إلى 8. الضارب 0 يعني أن المادة غير محسوبة في المعدل.',
+      addSubjectText: 'إضافة مادة جديدة',
+      resetSubjectsText: 'إعادة تعيين المواد',
+      cancelBtn: 'إلغاء',
+      addStudentModalTitle: 'إضافة تلاميذ جدد',
+      studentCountLabel: 'عدد التلاميذ',
+      studentClassLabel: 'الفصل',
+      chooseClassOption: 'اختر الفصل',
+      cancelBtn2: 'إلغاء',
+      confirmModalTitle: 'تأكيد العملية',
+      cancelConfirmBtn: 'إلغاء',
+      deleteBtn: 'حذف',
+      noStudentSelected: 'لم يتم تحديد تلميذ',
+      classUndefined: 'الفصل: غير محدد',
+      confirmDeleteClass: 'هل أنت متأكد من حذف هذا الفصل؟',
+      confirmDeleteStudent: 'هل أنت متأكد من حذف هذا التلميذ؟',
+      willDeleteStudents: 'سيتم حذف جميع التلاميذ في هذا الفصل',
+      cannotUndo: 'هذه العملية لا يمكن التراجع عنها',
+      noDataToExport: 'لا توجد بيانات لتصديرها',
+      exportSuccess: 'تم التصدير بنجاح',
+      exportError: 'حدث خطأ أثناء التصدير',
+      classAdded: 'تم إضافة الفصل بنجاح',
+      studentAdded: 'تم إضافة التلاميذ بنجاح',
+      classDeleted: 'تم حذف الفصل بنجاح',
+      studentDeleted: 'تم حذف التلميذ بنجاح',
+      enterClassName: 'الرجاء إدخال اسم الفصل',
+      enterClassNumber: 'الرجاء إدخال رقم فصل صحيح أكبر من صفر',
+      classNumberExists: 'رقم الفصل موجود بالفعل. الرجاء استخدام رقم آخر.',
+      enterSubject: 'الرجاء اختيار المادة',
+      subjectExists: 'المادة مضافة مسبقاً. الرجاء اختيار مادة أخرى.',
+      coefficientRange: 'ضارب المادة يجب أن يكون بين 0 و 8',
+      atLeastOneSubject: 'الرجاء إضافة مادة واحدة على الأقل',
+      enterStudentCount: 'الرجاء إدخال عدد صحيح للتلاميذ',
+      chooseClass: 'الرجاء اختيار الفصل',
+      studentNumberExists: 'رقم التسجيل موجود بالفعل في هذا الفصل',
+      classNotFound: 'الفصل المحدد غير موجود',
+      cannotDeleteAllSubjects: 'لا يمكن حذف جميع المواد. يجب أن يحتوي الفصل على مادة واحدة على الأقل',
+      c1Abbr: 'C2 = الامتحان الثاني',
+      totalAbbr: 'Total = المجموع',
+      mgAbbr: 'MG = المعدل العام',
+      actions: 'إجراءات',
+      classLabel: 'الفصل',
+      nameLabel: 'الاسم',
+      rimLabel: 'RIM',
+      positionLabel: 'N°',
+      numberingHint: 'سيتم إنشاء تلاميذ بأسماء وأرقام فارغة. يمكنك تعبئتها لاحقاً داخل الجدول.',
+      searchPositionLabel: 'رقم الترتيب',
+      searchSubjectLabel: 'المادة',
+      searchBtnText: 'بحث',
+      clearSearchText: 'مسح',
+      searchSubjectAll: 'جميع المواد',
+      searchNotFound: 'لم يتم العثور على النتيجة',
+      singleExportLabel: 'تصدير كشف تلميذ واحد',
+      schoolName: 'إعدادية بابابى',
+      dateLabel: 'التاريخ',
+      trimestreLabel: 'Trimestre:2'
+    },
+    fr: {
+      appTitle: 'Système de Gestion des Notes des Élèves',
+      appSubtitle: 'Gestion des notes des élèves et export des résultats sur un modèle uniforme',
+      addClassText: 'Ajouter une nouvelle classe',
+      addStudentText: 'Ajouter un élève',
+      exportPdfText: 'Exporter PDF',
+      exportExcelText: 'Exporter Excel',
+      classesTitle: 'Classes Scolaires',
+      gradesTableTitle: 'Tableau des Notes',
+      studentInfoTitle: 'Informations sur l\'élève sélectionné',
+      statisticsTitle: 'Statistiques de la Classe',
+      totalText: 'Total',
+      averageText: 'Moyenne',
+      studentsCountText: 'Nombre d\'élèves',
+      subjectsCountText: 'Nombre de matières',
+      highestAvgText: 'Moyenne la plus élevée',
+      lowestAvgText: 'Moyenne la plus basse',
+      loadingText: 'Traitement des données...',
+      noClassesText: 'Aucune classe. Ajoutez une nouvelle classe pour commencer.',
+      addClassModalTitle: 'Ajouter une nouvelle classe',
+      classNameLabel: 'Nom de la classe',
+      classNumberLabel: 'Numéro de la classe',
+      subjectsLabel: 'Matières et coefficients (0-8)',
+      coefficientInfo: 'Chaque matière a un coefficient de 0 à 8. Le coefficient 0 signifie que la matière n\'est pas calculée dans la moyenne.',
+      addSubjectText: 'Ajouter une nouvelle matière',
+      resetSubjectsText: 'Réinitialiser les matières',
+      cancelBtn: 'Annuler',
+      addStudentModalTitle: 'Ajouter de nouveaux élèves',
+      studentCountLabel: 'Nombre d\'élèves',
+      studentClassLabel: 'Classe',
+      chooseClassOption: 'Choisissez une classe',
+      cancelBtn2: 'Annuler',
+      confirmModalTitle: 'Confirmer l\'opération',
+      cancelConfirmBtn: 'Annuler',
+      deleteBtn: 'Supprimer',
+      noStudentSelected: 'Aucun élève sélectionné',
+      classUndefined: 'Classe: Non définie',
+      confirmDeleteClass: 'Êtes-vous sûr de vouloir supprimer cette classe ?',
+      confirmDeleteStudent: 'Êtes-vous sûr de vouloir supprimer cet élève ?',
+      willDeleteStudents: 'Tous les élèves de cette classe seront supprimés',
+      cannotUndo: 'Cette opération ne peut pas être annulée',
+      noDataToExport: 'Aucune donnée à exporter',
+      exportSuccess: 'Exportation réussie',
+      exportError: 'Une erreur s\'est produite lors de l\'exportation',
+      classAdded: 'Classe ajoutée avec succès',
+      studentAdded: 'Élèves ajoutés avec succès',
+      classDeleted: 'Classe supprimée avec succès',
+      studentDeleted: 'Élève supprimé avec succès',
+      enterClassName: 'Veuillez entrer le nom de la classe',
+      enterClassNumber: 'Veuillez entrer un numéro de classe valide supérieur à zéro',
+      classNumberExists: 'Le numéro de classe existe déjà. Veuillez utiliser un autre numéro.',
+      enterSubject: 'Veuillez choisir une matière',
+      subjectExists: 'La matière existe déjà. Veuillez choisir une autre matière.',
+      coefficientRange: 'Le coefficient doit être entre 0 et 8',
+      atLeastOneSubject: 'Veuillez ajouter au moins une matière',
+      enterStudentCount: 'Veuillez entrer un nombre entier d\'élèves',
+      chooseClass: 'Veuillez choisir une classe',
+      studentNumberExists: 'Le numéro d\'inscription existe déjà dans cette classe',
+      classNotFound: 'La classe sélectionnée n\'existe pas',
+      cannotDeleteAllSubjects: 'Impossible de supprimer toutes les matières. La classe doit avoir au moins une matière',
+      c1Abbr: 'C2 = Deuxième examen',
+      totalAbbr: 'Total = Somme',
+      mgAbbr: 'MG = Moyenne Générale',
+      actions: 'Actions',
+      classLabel: 'Classe',
+      nameLabel: 'Nom',
+      rimLabel: 'RIM',
+      positionLabel: 'N°',
+      numberingHint: 'Des élèves avec noms et numéros vides seront créés. Vous pourrez les remplir plus tard dans le tableau.',
+      searchPositionLabel: 'Numéro',
+      searchSubjectLabel: 'Matière',
+      searchBtnText: 'Rechercher',
+      clearSearchText: 'Effacer',
+      searchSubjectAll: 'Toutes les matières',
+      searchNotFound: 'Résultat non trouvé',
+      singleExportLabel: 'Exporter la fiche d\'un élève',
+      schoolName: 'Collège Bababe',
+      dateLabel: 'Date',
+      trimestreLabel: 'Trimestre:2'
+    }
+  }
+};
+
+// ============================================
+// 🔗 مراجع عناصر الصفحة
+// ============================================
+const elements = {
+  addClassBtn: document.getElementById('addClassBtn'),
+  addStudentBtn: document.getElementById('addStudentBtn'),
+  saveClassBtn: document.getElementById('saveClassBtn'),
+  saveStudentBtn: document.getElementById('saveStudentBtn'),
+  exportPdfBtn: document.getElementById('exportPdfBtn'),
+  exportExcelBtn: document.getElementById('exportExcelBtn'),
+  addSubjectBtn: document.getElementById('addSubjectBtn'),
+  resetSubjectsBtn: document.getElementById('resetSubjectsBtn'),
+  confirmDeleteBtn: document.getElementById('confirmDeleteBtn'),
+  langAr: document.getElementById('langAr'),
+  langFr: document.getElementById('langFr'),
+  exportSinglePdfBtn: document.getElementById('exportSinglePdfBtn'),
+  singleStudentNumber: document.getElementById('singleStudentNumber'),
+  className: document.getElementById('className'),
+  classNumber: document.getElementById('classNumber'),
+  studentCount: document.getElementById('studentCount'),
+  studentClass: document.getElementById('studentClass'),
+  classesList: document.getElementById('classesList'),
+  subjectsContainer: document.getElementById('subjectsContainer'),
+  tableHeader: document.getElementById('tableHeader'),
+  tableBody: document.getElementById('tableBody'),
+  appTitle: document.getElementById('appTitle'),
+  appSubtitle: document.getElementById('appSubtitle'),
+  currentClassTitle: document.getElementById('currentClassTitle'),
+  studentInfo: document.getElementById('studentInfo'),
+  totalDisplay: document.getElementById('totalDisplay'),
+  averageDisplay: document.getElementById('averageDisplay'),
+  studentsCount: document.getElementById('studentsCount'),
+  subjectsCount: document.getElementById('subjectsCount'),
+  highestAverage: document.getElementById('highestAverage'),
+  lowestAverage: document.getElementById('lowestAverage'),
+  loading: document.getElementById('loading'),
+  addClassText: document.getElementById('addClassText'),
+  addStudentText: document.getElementById('addStudentText'),
+  exportPdfText: document.getElementById('exportPdfText'),
+  exportExcelText: document.getElementById('exportExcelText'),
+  classesTitle: document.getElementById('classesTitle'),
+  gradesTableTitle: document.getElementById('gradesTableTitle'),
+  studentInfoTitle: document.getElementById('studentInfoTitle'),
+  statisticsTitle: document.getElementById('statisticsTitle'),
+  totalText: document.getElementById('totalText'),
+  averageText: document.getElementById('averageText'),
+  studentsCountText: document.getElementById('studentsCountText'),
+  subjectsCountText: document.getElementById('subjectsCountText'),
+  highestAvgText: document.getElementById('highestAvgText'),
+  lowestAvgText: document.getElementById('lowestAvgText'),
+  loadingText: document.getElementById('loadingText'),
+  noClassesText: document.getElementById('noClassesText'),
+  addClassModalTitle: document.getElementById('addClassModalTitle'),
+  classNameLabel: document.getElementById('classNameLabel'),
+  classNumberLabel: document.getElementById('classNumberLabel'),
+  subjectsLabel: document.getElementById('subjectsLabel'),
+  coefficientInfo: document.getElementById('coefficientInfo'),
+  addSubjectText: document.getElementById('addSubjectText'),
+  resetSubjectsText: document.getElementById('resetSubjectsText'),
+  cancelBtn: document.getElementById('cancelBtn'),
+  addStudentModalTitle: document.getElementById('addStudentModalTitle'),
+  studentCountLabel: document.getElementById('studentCountLabel'),
+  studentClassLabel: document.getElementById('studentClassLabel'),
+  chooseClassOption: document.getElementById('chooseClassOption'),
+  cancelBtn2: document.getElementById('cancelBtn2'),
+  confirmModalTitle: document.getElementById('confirmModalTitle'),
+  cancelConfirmBtn: document.getElementById('cancelConfirmBtn'),
+  numberingHint: document.getElementById('numberingHint'),
+  singleExportLabel: document.getElementById('singleExportLabel'),
+  confirmModalBody: document.getElementById('confirmModalBody'),
+  searchPosition: document.getElementById('searchPosition'),
+  searchSubject: document.getElementById('searchSubject'),
+  searchBtn: document.getElementById('searchBtn'),
+  clearSearchBtn: document.getElementById('clearSearchBtn'),
+  searchPositionLabel: document.getElementById('searchPositionLabel'),
+  searchSubjectLabel: document.getElementById('searchSubjectLabel'),
+  searchBtnText: document.getElementById('searchBtnText'),
+  clearSearchText: document.getElementById('clearSearchText'),
+  searchSubjectAll: document.getElementById('searchSubjectAll'),
+  syncIndicator: document.getElementById('syncIndicator'),
+  syncStatus: document.getElementById('syncStatus')
+};
+
+// ============================================
+// 🔄 دوال المزامنة مع Firebase
+// ============================================
+function updateSyncStatus(status, message) {
+  if (!elements.syncIndicator) return;
+  elements.syncIndicator.className = 'sync-indicator ' + status;
+  elements.syncStatus.textContent = message;
+}
+
+async function loadFromFirebase() {
+  if (!appData.useFirebase) return false;
+  
+  updateSyncStatus('syncing', 'جاري التحميل...');
+  
+  try {
+    // تحميل الفصول
+    const classesSnapshot = await db.collection('public_classes').orderBy('createdAt', 'desc').get();
+    appData.classes = [];
+    classesSnapshot.forEach(doc => {
+      appData.classes.push({ id: doc.id, ...doc.data() });
+    });
+    
+    // تحميل التلاميذ
+    const studentsSnapshot = await db.collection('public_students').get();
+    appData.students = [];
+    studentsSnapshot.forEach(doc => {
+      appData.students.push({ id: doc.id, ...doc.data() });
+    });
+    
+    // إعداد الاستماع للتغييرات في الوقت الفعلي
+    db.collection('public_classes').onSnapshot(snapshot => {
+      snapshot.docChanges().forEach(change => {
+        if (change.type === 'added' || change.type === 'modified') {
+          const classData = { id: change.doc.id, ...change.doc.data() };
+          const index = appData.classes.findIndex(c => c.id === classData.id);
+          if (index >= 0) appData.classes[index] = classData;
+          else appData.classes.push(classData);
+          if (appData.currentClassId) renderClassesList();
+        }
+        if (change.type === 'removed') {
+          appData.classes = appData.classes.filter(c => c.id !== change.doc.id);
+          if (appData.currentClassId === change.doc.id) {
+            appData.currentClassId = null;
+            renderEmptyTable();
+          }
+          renderClassesList();
+        }
+      });
+    });
+    
+    db.collection('public_students').onSnapshot(snapshot => {
+      snapshot.docChanges().forEach(change => {
+        if (change.type === 'added' || change.type === 'modified') {
+          const studentData = { id: change.doc.id, ...change.doc.data() };
+          const index = appData.students.findIndex(s => s.id === studentData.id);
+          if (index >= 0) appData.students[index] = studentData;
+          else appData.students.push(studentData);
+          if (appData.currentClassId) renderGradesTable();
+        }
+        if (change.type === 'removed') {
+          appData.students = appData.students.filter(s => s.id !== change.doc.id);
+          if (appData.currentClassId) renderGradesTable();
+        }
+      });
+    });
+    
+    updateSyncStatus('synced', 'متصل ✓');
+    return true;
+    
+  } catch (error) {
+    console.warn('⚠️ فشل الاتصال بـ Firebase، باستخدام التخزين المحلي', error);
+    updateSyncStatus('error', 'وضع غير متصل');
+    appData.useFirebase = false;
+    return false;
+  }
+}
+
+async function saveClassToFirebase(classData) {
+  if (!appData.useFirebase) return null;
+  try {
+    const docRef = await db.collection('public_classes').add({
+      ...classData,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    updateSyncStatus('synced', 'تم الحفظ ✓');
+    return docRef.id;
+  } catch (error) {
+    console.error('خطأ في الحفظ:', error);
+    updateSyncStatus('error', 'فشل الحفظ');
+    return null;
+  }
+}
+
+async function saveStudentToFirebase(studentData) {
+  if (!appData.useFirebase) return null;
+  try {
+    const docRef = await db.collection('public_students').add({
+      ...studentData,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    return docRef.id;
+  } catch (error) {
+    console.error('خطأ في الحفظ:', error);
+    return null;
+  }
+}
+
+async function deleteClassFromFirebase(classId) {
+  if (!appData.useFirebase) return;
+  try {
+    // حذف التلاميذ المرتبطين
+    const studentsRef = db.collection('public_students');
+    const snapshot = await studentsRef.where('classId', '==', classId).get();
+    const batch = db.batch();
+    snapshot.forEach(doc => batch.delete(doc.ref));
+    await batch.commit();
+    // حذف الفصل
+    await db.collection('public_classes').doc(classId).delete();
+    console.log('✅ تم حذف الفصل وجميع تلاميذه من Firebase');
+  } catch (error) {
+    console.error('خطأ في الحذف من Firebase:', error);
+  }
+}
+
+async function deleteStudentFromFirebase(studentId) {
+  if (!appData.useFirebase) return;
+  try {
+    await db.collection('public_students').doc(studentId).delete();
+    console.log('✅ تم حذف التلميذ من Firebase');
+  } catch (error) {
+    console.error('خطأ في الحذف من Firebase:', error);
+  }
+}
+
+async function updateGradeInFirebase(studentId, subjectCode, grade) {
+  if (!appData.useFirebase) return;
+  try {
+    await db.collection('public_students').doc(studentId).update({
+      [`grades.${subjectCode}`]: grade,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  } catch (error) {
+    console.error('خطأ في التحديث:', error);
+  }
+}
+
+async function updateStudentInfoInFirebase(studentId, field, value) {
+  if (!appData.useFirebase) return;
+  try {
+    await db.collection('public_students').doc(studentId).update({
+      [field]: value,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  } catch (error) {
+    console.error('خطأ في التحديث:', error);
+  }
+}
+
+// ============================================
+// 💾 دوال الحفظ المحلي (Fallback)
+// ============================================
+function loadFromLocalStorage() {
+  try {
+    const savedClasses = localStorage.getItem('studentGradesClasses');
+    const savedStudents = localStorage.getItem('studentGradesStudents');
+    if (savedClasses) appData.classes = JSON.parse(savedClasses);
+    if (savedStudents) appData.students = JSON.parse(savedStudents);
+  } catch (error) {
+    console.error('خطأ في تحميل البيانات المحلية:', error);
+  }
+}
+
+function saveToLocalStorage() {
+  try {
+    localStorage.setItem('studentGradesClasses', JSON.stringify(appData.classes));
+    localStorage.setItem('studentGradesStudents', JSON.stringify(appData.students));
+    return true;
+  } catch (error) {
+    console.error('خطأ في الحفظ المحلي:', error);
+    return false;
+  }
+}
+
+// ============================================
+// 🚀 تهيئة التطبيق
+// ============================================
+document.addEventListener('DOMContentLoaded', async function() {
+  // محاولة التحميل من Firebase أولاً
+  const firebaseLoaded = await loadFromFirebase();
+  
+  // إذا فشل، نستخدم التخزين المحلي
+  if (!firebaseLoaded) {
+    loadFromLocalStorage();
+    updateSyncStatus('synced', 'محلي فقط');
+  }
+  
+  setupEventListeners();
+  renderClassesList();
+  
+  elements.addClassBtn.addEventListener('click', function() {
+    setTimeout(() => { setupDefaultSubjects(); }, 100);
+  });
+  
+  if (appData.classes.length > 0) {
+    switchToClass(appData.classes[0].id);
+  } else {
+    renderEmptyTable();
+  }
+});
+
+// ============================================
+// 🔗 إعداد مستمعي الأحداث
+// ============================================
+function setupEventListeners() {
+  elements.addClassBtn.addEventListener('click', showAddClassModal);
+  elements.addStudentBtn.addEventListener('click', showAddStudentModal);
+  elements.saveClassBtn.addEventListener('click', saveClass);
+  elements.saveStudentBtn.addEventListener('click', saveStudent);
+  elements.addSubjectBtn.addEventListener('click', addSubjectInput);
+  elements.resetSubjectsBtn.addEventListener('click', resetSubjects);
+  elements.exportPdfBtn.addEventListener('click', exportToPdf);
+  elements.exportExcelBtn.addEventListener('click', exportToExcel);
+  elements.confirmDeleteBtn.addEventListener('click', handleConfirmDelete);
+  elements.langAr.addEventListener('click', function() { switchLanguage('ar'); });
+  elements.langFr.addEventListener('click', function() { switchLanguage('fr'); });
+  elements.searchBtn.addEventListener('click', performSearch);
+  elements.clearSearchBtn.addEventListener('click', clearSearch);
+  elements.searchPosition.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') performSearch();
+  });
+  elements.className.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') elements.classNumber.focus();
+  });
+  elements.classNumber.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') elements.saveClassBtn.click();
+  });
+  elements.exportSinglePdfBtn.addEventListener('click', exportSingleStudentPdf);
+}
+
+// ============================================
+// 🌐 دوال اللغة والواجهة
+// ============================================
+function switchLanguage(lang) {
+  appData.currentLanguage = lang;
+  elements.langAr.classList.remove('active');
+  elements.langFr.classList.remove('active');
+  elements['lang' + lang.charAt(0).toUpperCase() + lang.slice(1)].classList.add('active');
+  updateUITexts();
+  if (appData.currentClassId) { renderGradesTable(); }
+  updateSearchSubjects();
+}
+
+function updateUITexts() {
+  const t = appData.translations[appData.currentLanguage];
+  // تحديث جميع النصوص في الواجهة
+  Object.keys(elements).forEach(key => {
+    if (elements[key] && elements[key].textContent && t[key]) {
+      elements[key].textContent = t[key];
+    }
+  });
+  if (!appData.currentClassId) {
+    elements.currentClassTitle.textContent = t.classUndefined;
+  }
+  if (elements.studentInfo.textContent.includes('تلميذ') || elements.studentInfo.textContent.includes('élève')) {
+    elements.studentInfo.textContent = t.noStudentSelected;
+  }
+}
+
+function setupDefaultSubjects() {
+  elements.subjectsContainer.innerHTML = '';
+  appData.subjects.forEach((subject) => {
+    addSubjectInput(subject.code, appData.defaultCoefficient, subject.name[appData.currentLanguage], subject.abbr);
+  });
+}
+
+function resetSubjects() {
+  const t = appData.translations[appData.currentLanguage];
+  if (confirm(appData.currentLanguage === 'ar' ? 'هل تريد إعادة تعيين جميع المواد إلى القيم الافتراضية؟' : 'Voulez-vous réinitialiser toutes les matières aux valeurs par défaut ?')) {
+    setupDefaultSubjects();
+  }
+}
+
+function addSubjectInput(subjectCode = '', coefficient = appData.defaultCoefficient, subjectName = '', subjectAbbr = '') {
+  const container = elements.subjectsContainer;
+  const subjectIndex = container.children.length;
+  const isRequired = subjectIndex < appData.subjects.length;
+  const row = document.createElement('div');
+  row.className = 'row mb-2 align-items-center border-bottom pb-2';
+  row.innerHTML = '<div class="col-1 text-center"><span class="badge bg-secondary">' + (subjectIndex + 1) + '</span></div>' +
+    '<div class="col-6"><select class="form-select subject-code" data-index="' + subjectIndex + '" ' + (isRequired ? 'required' : '') + '>' +
+    '<option value="">' + (appData.currentLanguage === 'ar' ? 'اختر المادة' : 'Choisissez une matière') + '</option>' +
+    appData.subjects.map(subj => '<option value="' + subj.code + '" ' + (subj.code === subjectCode ? 'selected' : '') + '>' + subj.name[appData.currentLanguage] + ' (' + subj.abbr + ')</option>').join('') +
+    '</select></div>' +
+    '<div class="col-3"><input type="number" class="form-control coefficient" min="0" max="8" value="' + coefficient + '" placeholder="' + (appData.currentLanguage === 'ar' ? 'الضارب' : 'Coefficient') + '" required></div>' +
+    '<div class="col-2 text-center"><button type="button" class="btn btn-danger btn-sm remove-subject" ' + (isRequired ? 'disabled' : '') + '><i class="fas fa-times"></i></button></div>';
+  container.appendChild(row);
+  row.querySelector('.remove-subject').addEventListener('click', function() {
+    if (container.children.length > 1) { row.remove(); updateSubjectNumbers(); }
+    else { showAlert(appData.translations[appData.currentLanguage].cannotDeleteAllSubjects, 'warning'); }
+  });
+}
+
+function updateSubjectNumbers() {
+  const rows = elements.subjectsContainer.querySelectorAll('.row');
+  rows.forEach((row, index) => {
+    const badge = row.querySelector('.badge');
+    if (badge) { badge.textContent = index + 1; }
+  });
+}
+
+// ============================================
+// 📝 دوال إدارة الفصول والتلاميذ
+// ============================================
+function showAddClassModal() {
+  elements.className.value = '';
+  elements.classNumber.value = '';
+  const modal = new bootstrap.Modal(document.getElementById('addClassModal'));
+  modal.show();
+  setTimeout(() => { elements.className.focus(); }, 500);
+}
+
+async function saveClass() {
+  const t = appData.translations[appData.currentLanguage];
+  const className = elements.className.value.trim();
+  const classNumber = elements.classNumber.value.trim();
+  
+  if (!className) { showAlert(t.enterClassName, 'warning'); elements.className.focus(); return; }
+  if (!classNumber || isNaN(classNumber) || parseInt(classNumber) <= 0) { showAlert(t.enterClassNumber, 'warning'); elements.classNumber.focus(); return; }
+  
+  const existingClass = appData.classes.find(c => c.number === classNumber);
+  if (existingClass) { showAlert(t.classNumberExists, 'warning'); elements.classNumber.focus(); return; }
+  
+  const subjectElements = elements.subjectsContainer.querySelectorAll('.row');
+  const classSubjects = [];
+  const usedSubjects = new Set();
+  
+  try {
+    subjectElements.forEach((row, index) => {
+      const subjectCode = row.querySelector('.subject-code').value;
+      const coefficient = parseInt(row.querySelector('.coefficient').value) || 0;
+      if (!subjectCode) { showAlert(t.enterSubject + ' ' + (index + 1), 'warning'); throw new Error('مادة فارغة'); }
+      if (usedSubjects.has(subjectCode)) { showAlert(t.subjectExists + ' ' + (index + 1), 'warning'); throw new Error('مادة مكررة'); }
+      if (coefficient < 0 || coefficient > 8) { showAlert(t.coefficientRange + ' ' + (index + 1), 'warning'); throw new Error('ضارب غير صحيح'); }
+      const subject = appData.subjects.find(s => s.code === subjectCode);
+      classSubjects.push({ code: subjectCode, coefficient: coefficient, name: subject ? subject.name : { ar: subjectCode, fr: subjectCode }, abbr: subject ? subject.abbr : subjectCode });
+      usedSubjects.add(subjectCode);
+    });
+    
+    if (classSubjects.length === 0) { showAlert(t.atLeastOneSubject, 'warning'); return; }
+    
+    const newClass = { 
+      name: className, 
+      number: classNumber, 
+      subjects: classSubjects, 
+      createdAt: new Date().toISOString() 
+    };
+    
+    // الحفظ في Firebase أو localStorage
+    let classId;
+    if (appData.useFirebase) {
+      classId = await saveClassToFirebase(newClass);
+      if (classId) newClass.id = classId;
+    }
+    
+    if (!classId) {
+      // Fallback to localStorage
+      newClass.id = 'class_' + Date.now();
+      appData.classes.push(newClass);
+      saveToLocalStorage();
+    } else {
+      appData.classes.push(newClass);
+    }
+    
+    renderClassesList();
+    switchToClass(newClass.id);
+    bootstrap.Modal.getInstance(document.getElementById('addClassModal')).hide();
+    showAlert(t.classAdded, 'success');
+    elements.className.value = '';
+    elements.classNumber.value = '';
+    
+  } catch (error) { 
+    console.error('خطأ في حفظ الفصل:', error); 
+  }
+}
+
+function showAddStudentModal() {
+  const classSelect = elements.studentClass;
+  const t = appData.translations[appData.currentLanguage];
+  classSelect.innerHTML = '<option value="">' + t.chooseClassOption + '</option>';
+  
+  if (appData.classes.length === 0) {
+    classSelect.innerHTML += '<option value="" disabled>' + (appData.currentLanguage === 'ar' ? 'لا توجد فصول متاحة' : 'Aucune classe disponible') + '</option>';
+  } else {
+    appData.classes.forEach(classItem => {
+      const option = document.createElement('option');
+      option.value = classItem.id;
+      option.textContent = classItem.name + ' (' + classItem.number + ') - ' + classItem.subjects.length + ' ' + (appData.currentLanguage === 'ar' ? 'مادة' : 'matières');
+      classSelect.appendChild(option);
+    });
+  }
+  
+  elements.studentCount.value = 1;
+  const modal = new bootstrap.Modal(document.getElementById('addStudentModal'));
+  modal.show();
+  setTimeout(() => { elements.studentCount.focus(); }, 500);
+}
+
+async function saveStudent() {
+  const t = appData.translations[appData.currentLanguage];
+  const studentCount = parseInt(elements.studentCount.value);
+  const studentClassId = elements.studentClass.value;
+  
+  if (!studentCount || studentCount < 1) { showAlert(t.enterStudentCount, 'warning'); elements.studentCount.focus(); return; }
+  if (!studentClassId) { showAlert(t.chooseClass, 'warning'); elements.studentClass.focus(); return; }
+  
+  const classItem = appData.classes.find(c => c.id === studentClassId);
+  if (!classItem) { showAlert(t.classNotFound, 'danger'); return; }
+  
+  const newStudents = [];
+  for (let i = 0; i < studentCount; i++) {
+    const newStudent = { 
+      id: 'student_' + Date.now() + '_' + i, 
+      name: '', 
+      rim: '', 
+      classId: studentClassId, 
+      grades: {}, 
+      createdAt: new Date().toISOString() 
+    };
+    classItem.subjects.forEach(subject => { newStudent.grades[subject.code] = 0; });
+    newStudents.push(newStudent);
+  }
+  
+  // الحفظ في Firebase أو localStorage
+  if (appData.useFirebase) {
+    for (const student of newStudents) {
+      const studentId = await saveStudentToFirebase(student);
+      if (studentId) student.id = studentId;
+      appData.students.push(student);
+    }
+  } else {
+    appData.students.push(...newStudents);
+    saveToLocalStorage();
+  }
+  
+  if (appData.currentClassId === studentClassId) { renderGradesTable(); }
+  bootstrap.Modal.getInstance(document.getElementById('addStudentModal')).hide();
+  showAlert(t.studentAdded, 'success');
+}
+
+// ============================================
+// 📋 دوال عرض الجداول والبيانات
+// ============================================
+function renderClassesList() {
+  const container = elements.classesList;
+  const t = appData.translations[appData.currentLanguage];
+  
+  if (appData.classes.length === 0) {
+    container.innerHTML = '<div class="empty-state w-100"><i class="fas fa-chalkboard"></i><p>' + t.noClassesText + '</p></div>';
+    return;
+  }
+  
+  container.innerHTML = '';
+  appData.classes.forEach(classItem => {
+    const isActive = classItem.id === appData.currentClassId;
+    const studentsCount = appData.students.filter(s => s.classId === classItem.id).length;
+    
+    const badge = document.createElement('div');
+    badge.className = 'class-badge badge p-3 m-2 ' + (isActive ? 'active bg-primary' : 'bg-secondary');
+    badge.style.minWidth = '200px';
+    badge.style.flex = '0 0 auto';
+    badge.style.maxWidth = '300px';
+    
+    badge.innerHTML = '<div class="d-flex flex-column"><div class="d-flex justify-content-between align-items-start"><div><h6 class="mb-1">' + classItem.name + '</h6><small class="d-block">' + (appData.currentLanguage === 'ar' ? 'رقم' : 'Numéro') + ': ' + classItem.number + '</small></div><button class="btn btn-sm btn-outline-light delete-class-btn" data-class-id="' + classItem.id + '"><i class="fas fa-trash"></i></button></div><div class="mt-2"><small><i class="fas fa-book"></i> ' + classItem.subjects.length + ' ' + (appData.currentLanguage === 'ar' ? 'مادة' : 'matières') + '<br><i class="fas fa-users"></i> ' + studentsCount + ' ' + (appData.currentLanguage === 'ar' ? 'تلميذ' : 'élèves') + '</small></div></div>';
+    
+    badge.addEventListener('click', function(e) { 
+      if (!e.target.closest('.delete-class-btn')) { switchToClass(classItem.id); } 
+    });
+    
+    const deleteBtn = badge.querySelector('.delete-class-btn');
+    deleteBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      const t = appData.translations[appData.currentLanguage];
+      showConfirmModal(t.confirmModalTitle, t.confirmDeleteClass + '<br>' + t.willDeleteStudents + ' (' + studentsCount + ' ' + (appData.currentLanguage === 'ar' ? 'تلميذ' : 'élèves') + ').<br><small class="text-danger">' + t.cannotUndo + '</small>', classItem.id, 'class');
+    });
+    
+    container.appendChild(badge);
+  });
+}
+
+function switchToClass(classId) {
+  appData.currentClassId = classId;
+  const classItem = appData.classes.find(c => c.id === classId);
+  
+  if (classItem) {
+    const t = appData.translations[appData.currentLanguage];
+    elements.currentClassTitle.textContent = (appData.currentLanguage === 'ar' ? 'الفصل' : 'Classe') + ': ' + classItem.name + ' (' + (appData.currentLanguage === 'ar' ? 'رقم' : 'Numéro') + ' ' + classItem.number + ')';
+    elements.subjectsCount.textContent = classItem.subjects.length;
+    renderGradesTable();
+    updateClassStatistics();
+  } else {
+    elements.currentClassTitle.textContent = appData.translations[appData.currentLanguage].classUndefined;
+    renderEmptyTable();
+  }
+  
+  renderClassesList();
+  updateSearchSubjects();
+}
+
+function updateStudentGrade(studentId, subjectCode, value) {
+  const student = appData.students.find(s => s.id === studentId);
+  if (!student) return;
+  
+  student.grades[subjectCode] = value;
+  
+  // مزامنة مع الخادم
+  if (appData.useFirebase) {
+    updateGradeInFirebase(studentId, subjectCode, value);
+  } else {
+    saveToLocalStorage();
+  }
+  
+  // تحديث الواجهة
+  const classItem = appData.classes.find(c => c.id === appData.currentClassId);
+  if (!classItem) return;
+  
+  const row = document.querySelector('tr[data-student-id="' + studentId + '"]');
+  if (!row) return;
+  
+  let total = 0, totalCoefficients = 0, hasGrades = false;
+  classItem.subjects.forEach(subject => {
+    const grade = student.grades[subject.code] || 0;
+    total += grade * subject.coefficient;
+    totalCoefficients += subject.coefficient;
+    if (grade > 0) { hasGrades = true; }
+  });
+  
+  const average = totalCoefficients > 0 ? (total / totalCoefficients) : 0;
+  let averageClass = '';
+  if (average >= 16) averageClass = 'excellent';
+  else if (average >= 12) averageClass = 'good';
+  else if (average >= 10) averageClass = 'weak';
+  else averageClass = 'fail';
+  
+  row.querySelector('.total-cell').textContent = total.toFixed(2);
+  row.querySelector('.total-cell').className = 'total-cell ' + (hasGrades ? 'text-success' : 'text-muted');
+  row.querySelector('.average-cell').textContent = average.toFixed(2);
+  row.querySelector('.average-cell').className = 'average-cell ' + averageClass;
+  
+  const selectedStudentId = elements.studentInfo.dataset?.studentId;
+  if (selectedStudentId && selectedStudentId === studentId) {
+    displayStudentInfo(student, total, average);
+  }
+  
+  updateClassStatistics();
+}
+
+function updateStudentNameOrRim(studentId, field, newValue, oldValue, element) {
+  const student = appData.students.find(s => s.id === studentId);
+  if (!student) return;
+  
+  if (field === 'rim') {
+    if (newValue.trim() !== '') {
+      const existingStudent = appData.students.find(s => s.id !== studentId && s.classId === student.classId && s.rim === newValue.trim());
+      if (existingStudent) { 
+        showAlert(appData.translations[appData.currentLanguage].studentNumberExists, 'warning'); 
+        element.textContent = student.rim; 
+        return; 
+      }
+    }
+    student.rim = newValue.trim();
+  } else if (field === 'name') {
+    student.name = newValue.trim();
+  }
+  
+  // مزامنة مع الخادم
+  if (appData.useFirebase) {
+    updateStudentInfoInFirebase(studentId, field, newValue.trim());
+  } else {
+    saveToLocalStorage();
+  }
+  
+  // تحديث معلومات التلميذ المعروض
+  const selectedStudentId = elements.studentInfo.dataset?.studentId;
+  if (selectedStudentId && selectedStudentId === studentId) {
+    const classItem = appData.classes.find(c => c.id === student.classId);
+    if (classItem) {
+      let total = 0, totalCoeff = 0;
+      classItem.subjects.forEach(subject => { 
+        total += (student.grades[subject.code] || 0) * subject.coefficient; 
+        totalCoeff += subject.coefficient; 
+      });
+      displayStudentInfo(student, total, totalCoeff ? total / totalCoeff : 0);
+    }
+  }
+}
+
+function renderGradesTable() {
+  showLoading(true);
+  const classItem = appData.classes.find(c => c.id === appData.currentClassId);
+  
+  if (!classItem) { renderEmptyTable(); showLoading(false); return; }
+  
+  const classStudents = appData.students.filter(s => s.classId === appData.currentClassId);
+  const t = appData.translations[appData.currentLanguage];
+  
+  elements.tableHeader.innerHTML = '';
+  const headerRow = document.createElement('tr');
+  headerRow.className = 'subject-header';
+  headerRow.innerHTML = '<th rowspan="2" width="40" class="align-middle">#</th><th rowspan="2" width="120" class="align-middle">' + (appData.currentLanguage === 'ar' ? 'الاسم' : 'Nom') + '</th><th rowspan="2" width="80" class="align-middle">RIM</th>';
+  
+  classItem.subjects.forEach(subject => {
+    headerRow.innerHTML += '<th rowspan="2" class="text-center"><div class="fw-bold">' + subject.abbr + '</div><small class="coef-badge">' + (appData.currentLanguage === 'ar' ? 'ضارب' : 'Coeff') + ': ' + subject.coefficient + '</small></th>';
+  });
+  
+  headerRow.innerHTML += '<th rowspan="2" width="70" class="align-middle">' + t.totalText + '</th><th rowspan="2" width="70" class="align-middle">MG</th><th rowspan="2" width="50" class="align-middle">' + t.actions + '</th>';
+  elements.tableHeader.appendChild(headerRow);
+  
+  elements.tableBody.innerHTML = '';
+  
+  if (classStudents.length === 0) {
+    const colSpan = 3 + classItem.subjects.length + 3;
+    const emptyRow = document.createElement('tr');
+    emptyRow.innerHTML = '<td colspan="' + colSpan + '" class="text-center text-muted py-5"><i class="fas fa-users-slash fa-3x mb-3"></i><h5>' + (appData.currentLanguage === 'ar' ? 'لا يوجد تلاميذ في هذا الفصل' : 'Aucun élève dans cette classe') + '</h5><p class="mb-0">' + (appData.currentLanguage === 'ar' ? 'انقر على زر "إضافة تلميذ" لإضافة تلاميذ جدد.' : 'Cliquez sur le bouton "Ajouter un élève" pour ajouter de nouveaux élèves.') + '</p></td>';
+    elements.tableBody.appendChild(emptyRow);
+    showLoading(false);
+    return;
+  }
+  
+  classStudents.forEach((student, index) => {
+    const row = document.createElement('tr');
+    row.className = 'student-row ' + (index % 2 === 0 ? 'table-light' : '');
+    row.dataset.studentId = student.id;
+    
+    let rowHtml = '<td class="text-center fw-bold"><span>' + (index + 1) + '</span></td><td contenteditable="true" data-field="name" class="editable-name" data-editable="false" style="min-width: 120px;">' + student.name + '</td><td contenteditable="true" data-field="rim" class="editable-rim" data-editable="false" style="min-width: 80px;">' + student.rim + '</td>';
+    
+    let total = 0, totalCoefficients = 0, hasGrades = false;
+    classItem.subjects.forEach(subject => {
+      const grade = student.grades[subject.code] || 0;
+      total += grade * subject.coefficient;
+      totalCoefficients += subject.coefficient;
+      if (grade > 0) { hasGrades = true; }
+      rowHtml += '<td class="text-center"><input type="number" class="form-control form-control-sm grade-input" data-subject="' + subject.code + '" value="' + grade.toFixed(2) + '" min="0" max="20" step="0.25" placeholder="C2" tabindex="-1"></td>';
+    });
+    
+    const average = totalCoefficients > 0 ? (total / totalCoefficients) : 0;
+    let averageClass = '';
+    if (average >= 16) averageClass = 'excellent';
+    else if (average >= 12) averageClass = 'good';
+    else if (average >= 10) averageClass = 'weak';
+    else averageClass = 'fail';
+    
+    rowHtml += '<td class="total-cell ' + (hasGrades ? 'text-success' : 'text-muted') + '">' + total.toFixed(2) + '</td><td class="average-cell ' + averageClass + '">' + average.toFixed(2) + '</td><td class="text-center"><button class="btn btn-sm btn-danger delete-student-btn" data-student-id="' + student.id + '" title="' + t.deleteBtn + '"><i class="fas fa-trash"></i></button></td>';
+    row.innerHTML = rowHtml;
+    elements.tableBody.appendChild(row);
+    
+    // أحداث إدخال الدرجات
+    row.querySelectorAll('.grade-input').forEach(input => {
+      input.addEventListener('change', function() { 
+        updateStudentGrade(row.dataset.studentId, this.dataset.subject, parseFloat(this.value) || 0); 
+      });
+      input.addEventListener('focus', function() { this.select(); });
+      input.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
+          const allInputs = Array.from(document.querySelectorAll('.grade-input[data-subject="' + this.dataset.subject + '"]'));
+          const currentIndex = allInputs.indexOf(this);
+          if (currentIndex + 1 < allInputs.length) { 
+            this.dispatchEvent(new Event('change', { bubbles: true })); 
+            allInputs[currentIndex + 1].focus(); 
+          }
+        }
+      });
+      // دعم النسخ واللصق
+      input.addEventListener('paste', function(e) {
+        e.preventDefault();
+        const subjectCode = this.dataset.subject;
+        const allInputs = Array.from(document.querySelectorAll('.grade-input[data-subject="' + subjectCode + '"]'));
+        let pastedText = (e.clipboardData || window.clipboardData).getData('text');
+        let values = pastedText.split(/[\n\t,;\s]+/).map(v => v.trim()).filter(v => v !== '').map(v => parseFloat(v)).filter(v => !isNaN(v) && v >= 0 && v <= 20);
+        allInputs.forEach((field, index) => {
+          const value = index < values.length ? values[index] : 0;
+          field.value = value.toFixed(2);
+          field.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        if (allInputs.length > 0) { allInputs[0].focus(); }
+      });
+    });
+    
+    // أحداث تعديل الاسم و RIM
+    const nameCell = row.querySelector('td[data-field="name"]');
+    const rimCell = row.querySelector('td[data-field="rim"]');
+    [nameCell, rimCell].forEach(cell => {
+      const field = cell.dataset.field;
+      let oldValue = cell.textContent;
+      let clickTimer = null;
+      
+      cell.contentEditable = 'false';
+      
+      cell.addEventListener('click', function(e) {
+        if (this.contentEditable === 'true') return;
+        if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
+        clickTimer = setTimeout(() => { clickTimer = null; }, 250);
+      });
+      
+      cell.addEventListener('dblclick', function(e) {
+        e.preventDefault();
+        if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
+        this.contentEditable = 'true';
+        this.setAttribute('data-editable', 'true');
+        oldValue = this.textContent;
+        setTimeout(() => { 
+          this.focus(); 
+          const range = document.createRange(); 
+          const sel = window.getSelection(); 
+          range.selectNodeContents(this); 
+          sel.removeAllRanges(); 
+          sel.addRange(range); 
+        }, 50);
+      });
+      
+      cell.addEventListener('blur', function() {
+        if (this.contentEditable !== 'true') return;
+        const newValue = this.textContent;
+        this.contentEditable = 'false';
+        this.setAttribute('data-editable', 'false');
+        if (newValue !== oldValue) { 
+          updateStudentNameOrRim(student.id, field, newValue, oldValue, this); 
+        }
+      });
+      
+      cell.addEventListener('keydown', function(e) {
+        if (this.contentEditable !== 'true') { e.preventDefault(); return; }
+        if (e.key === 'Enter') { e.preventDefault(); this.blur(); }
+        if (e.key === 'Escape') { e.preventDefault(); this.textContent = oldValue; this.blur(); }
+      });
+      
+      cell.addEventListener('mousedown', function(e) { 
+        if (this.contentEditable !== 'true') { e.preventDefault(); } 
+      });
+      
+      // دعم النسخ واللصق للأسماء
+      cell.addEventListener('paste', function(e) {
+        if (this.contentEditable !== 'true') return;
+        e.preventDefault();
+        const pastedText = (e.clipboardData || window.clipboardData).getData('text');
+        const values = pastedText.split(/[\n]+/).map(v => v.trim()).filter(v => v !== '');
+        const allCells = Array.from(document.querySelectorAll('td[data-field="' + field + '"]'));
+        const startIndex = allCells.indexOf(this);
+        values.forEach((value, index) => {
+          if (startIndex + index < allCells.length) {
+            allCells[startIndex + index].textContent = value;
+            allCells[startIndex + index].dispatchEvent(new Event('blur', { bubbles: true }));
+          }
+        });
+      });
+    });
+    
+    // زر حذف التلميذ
+    row.querySelector('.delete-student-btn').addEventListener('click', function(e) {
+      e.stopPropagation();
+      const studentId = this.dataset.studentId;
+      const student = classStudents.find(s => s.id === studentId);
+      if (student) {
+        const t = appData.translations[appData.currentLanguage];
+        showConfirmModal(t.confirmModalTitle, t.confirmDeleteStudent + ' "' + (student.name || '?') + '"?<br><small class="text-danger">' + t.cannotUndo + '</small>', studentId, 'student');
+      }
+    });
+    
+    // تحديد التلميذ للعرض
+    row.addEventListener('click', function(e) {
+      if (!e.target.matches('input, button, .delete-student-btn, [contenteditable="true"]')) { 
+        displayStudentInfo(student, total, average, index + 1); 
+      }
+    });
+  });
+  
+  showLoading(false);
+}
+
+function renderEmptyTable() {
+  elements.tableHeader.innerHTML = '';
+  elements.tableBody.innerHTML = '';
+  const t = appData.translations[appData.currentLanguage];
+  const emptyRow = document.createElement('tr');
+  emptyRow.innerHTML = '<td colspan="10" class="text-center text-muted py-5"><i class="fas fa-table fa-3x mb-3"></i><h5>' + (appData.currentLanguage === 'ar' ? 'لا يوجد فصل محدد' : 'Aucune classe spécifiée') + '</h5><p class="mb-0">' + (appData.currentLanguage === 'ar' ? 'اختر فصلًا من القائمة أعلاه أو أضف فصلًا جديدًا.' : 'Choisissez une classe dans la liste ci-dessus ou ajoutez une nouvelle classe.') + '</p></td>';
+  elements.tableBody.appendChild(emptyRow);
+  elements.studentsCount.textContent = '0';
+  elements.subjectsCount.textContent = '0';
+  elements.highestAverage.textContent = '0.00';
+  elements.lowestAverage.textContent = '0.00';
+  elements.totalDisplay.textContent = '0.00';
+  elements.averageDisplay.textContent = '0.00';
+  elements.studentInfo.textContent = t.noStudentSelected;
+}
+
+function displayStudentInfo(student, total, average, position) {
+  const classItem = appData.classes.find(c => c.id === student.classId);
+  const t = appData.translations[appData.currentLanguage];
+  
+  elements.studentInfo.dataset.studentId = student.id;
+  elements.studentInfo.innerHTML = '<strong>' + t.positionLabel + ':</strong> ' + position + '<br><strong>' + t.nameLabel + ':</strong> ' + (student.name || '---') + '<br><strong>RIM:</strong> ' + (student.rim || '---') + '<br><strong>' + t.classLabel + ':</strong> ' + (classItem ? classItem.name : (appData.currentLanguage === 'ar' ? 'غير معروف' : 'Inconnu'));
+  elements.totalDisplay.textContent = total.toFixed(2);
+  elements.averageDisplay.textContent = average.toFixed(2);
+}
+
+function updateClassStatistics() {
+  const classItem = appData.classes.find(c => c.id === appData.currentClassId);
+  if (!classItem) return;
+  
+  const classStudents = appData.students.filter(s => s.classId === appData.currentClassId);
+  elements.studentsCount.textContent = classStudents.length;
+  elements.subjectsCount.textContent = classItem.subjects.length;
+  
+  if (classStudents.length === 0) { 
+    elements.highestAverage.textContent = '0.00'; 
+    elements.lowestAverage.textContent = '0.00'; 
+    return; 
+  }
+  
+  const averages = [];
+  classStudents.forEach(student => {
+    let total = 0, totalCoefficients = 0;
+    classItem.subjects.forEach(subject => { 
+      total += (student.grades[subject.code] || 0) * subject.coefficient; 
+      totalCoefficients += subject.coefficient; 
+    });
+    averages.push(totalCoefficients > 0 ? (total / totalCoefficients) : 0);
+  });
+  
+  elements.highestAverage.textContent = Math.max.apply(null, averages).toFixed(2);
+  elements.lowestAverage.textContent = Math.min.apply(null, averages).toFixed(2);
+}
+
+// ============================================
+// 🗑️ دوال الحذف والتأكيد
+// ============================================
+function showConfirmModal(title, message, id, type) {
+  elements.confirmModalTitle.textContent = title;
+  elements.confirmModalBody.innerHTML = message;
+  elements.confirmDeleteBtn.dataset.itemId = id;
+  elements.confirmDeleteBtn.dataset.itemType = type;
+  const modal = new bootstrap.Modal(document.getElementById('confirmModal'));
+  modal.show();
+}
+
+function handleConfirmDelete() {
+  const itemId = this.dataset.itemId;
+  const itemType = this.dataset.itemType;
+  
+  if (itemType === 'class') { deleteClass(itemId); }
+  else if (itemType === 'student') { deleteStudent(itemId); }
+  
+  bootstrap.Modal.getInstance(document.getElementById('confirmModal')).hide();
+}
+
+async function deleteClass(classId) {
+  const classItem = appData.classes.find(c => c.id === classId);
+  if (!classItem) return;
+  
+  const studentsToDelete = appData.students.filter(s => s.classId === classId);
+  
+  // الحذف من Firebase أولاً (إذا كان متصلاً)
+  if (appData.useFirebase) {
+    await deleteClassFromFirebase(classId);
+  }
+  
+  // الحذف من الواجهة
+  appData.classes = appData.classes.filter(c => c.id !== classId);
+  appData.students = appData.students.filter(s => s.classId !== classId);
+  
+  // الحفظ المحلي
+  if (!appData.useFirebase) {
+    saveToLocalStorage();
+  }
+  
+  renderClassesList();
+  
+  if (appData.currentClassId === classId) {
+    if (appData.classes.length > 0) { 
+      switchToClass(appData.classes[0].id); 
+    } else { 
+      appData.currentClassId = null; 
+      elements.currentClassTitle.textContent = appData.translations[appData.currentLanguage].classUndefined; 
+      renderEmptyTable(); 
+    }
+  }
+  
+  const t = appData.translations[appData.currentLanguage];
+  showAlert(t.classDeleted + ' ' + studentsToDelete.length + ' ' + (appData.currentLanguage === 'ar' ? 'تلميذ' : 'élèves'), 'success');
+}
+
+async function deleteStudent(studentId) {
+  const student = appData.students.find(s => s.id === studentId);
+  if (!student) return;
+  
+  // الحذف من Firebase أولاً (إذا كان متصلاً)
+  if (appData.useFirebase) {
+    await deleteStudentFromFirebase(studentId);
+  }
+  
+  // الحذف من الواجهة
+  appData.students = appData.students.filter(s => s.id !== studentId);
+  
+  // الحفظ المحلي
+  if (!appData.useFirebase) {
+    saveToLocalStorage();
+  }
+  
+  if (appData.currentClassId === student.classId) { 
+    renderGradesTable(); 
+    updateClassStatistics(); 
+  }
+  
+  showAlert(appData.translations[appData.currentLanguage].studentDeleted, 'success');
+}
+
+// ============================================
+// 📤 دوال التصدير
+// ============================================
+function exportToPdf() {
+  const classItem = appData.classes.find(c => c.id === appData.currentClassId);
+  if (!classItem || appData.students.filter(s => s.classId === appData.currentClassId).length === 0) {
+    showAlert(appData.translations[appData.currentLanguage].noDataToExport, 'warning');
+    return;
+  }
+  
+  showLoading(true);
+  
+  try {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const t = appData.translations[appData.currentLanguage];
+    const students = appData.students.filter(s => s.classId === appData.currentClassId);
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const margin = 15;
+    const contentWidth = (pageWidth - 3 * margin) / 2;
+    
+    for (let i = 0; i < students.length; i += 2) {
+      if (i > 0) { doc.addPage(); }
+      if (students[i]) { createVerticalStudentReportPdf(doc, students[i], classItem, margin, margin + 10, contentWidth, i + 1); }
+      if (students[i + 1]) { createVerticalStudentReportPdf(doc, students[i + 1], classItem, margin * 2 + contentWidth, margin + 10, contentWidth, i + 2); }
+    }
+    
+    doc.save((appData.currentLanguage === 'ar' ? 'نتائج' : 'resultats') + '_' + classItem.name + '_' + classItem.number + '.pdf');
+    showAlert(t.exportSuccess, 'success');
+    
+  } catch (error) {
+    console.error('خطأ في تصدير PDF:', error);
+    showAlert(t.exportError + ': ' + error.message, 'danger');
+  } finally {
+    showLoading(false);
+  }
+}
+
+function createVerticalStudentReportPdf(doc, student, classItem, x, y, width, position) {
+  const t = appData.translations[appData.currentLanguage];
+  const isArabic = appData.currentLanguage === 'ar';
+  
+  doc.setFontSize(16);
+  doc.setFont('helvetica', 'bold');
+  doc.text(t.schoolName, x + width / 2, y, { align: 'center' });
+  
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  
+  if (isArabic) {
+    doc.text(t.trimestreLabel, x, y + 10);
+    doc.text(t.classLabel + ': ' + classItem.name, x + width, y + 10, { align: 'right' });
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('ar-DZ');
+    doc.text(t.dateLabel + ': ' + dateStr, x, y + 16);
+  } else {
+    doc.text(t.trimestreLabel, x + width, y + 10, { align: 'right' });
+    doc.text(t.classLabel + ': ' + classItem.name, x, y + 10);
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('fr-FR');
+    doc.text(t.dateLabel + ': ' + dateStr, x + width, y + 16, { align: 'right' });
+  }
+  
+  doc.text(t.nameLabel + ': ' + (student.name || '---'), x, y + 16);
+  doc.text('RIM: ' + (student.rim || '---'), x, y + 22);
+  doc.text(t.positionLabel + ': ' + position, x, y + 28);
+  
+  const tableData = [];
+  let total = 0, totalCoefficients = 0;
+  
+  classItem.subjects.forEach(subject => {
+    const grade = student.grades[subject.code] || 0;
+    const subjectTotal = grade * subject.coefficient;
+    total += subjectTotal;
+    totalCoefficients += subject.coefficient;
+    const subjectName = subject.name[appData.currentLanguage] || subject.name.ar;
+    tableData.push([subjectName, subject.coefficient.toString(), grade.toFixed(2), subjectTotal.toFixed(2)]);
+  });
+  
+  const average = totalCoefficients > 0 ? total / totalCoefficients : 0;
+  tableData.push([t.totalText, '', '', total.toFixed(2)]);
+  tableData.push([t.averageText, '', '', average.toFixed(2)]);
+  
+  doc.autoTable({
+    startY: y + 36,
+    startX: x,
+    head: [[isArabic ? 'المادة' : 'Matière', isArabic ? 'الضارب' : 'Coeff', 'C2', isArabic ? 'المجموع' : 'Total']],
+    body: tableData,
+    theme: 'grid',
+    headStyles: { fillColor: [220, 220, 220], textColor: [0, 0, 0], fontStyle: 'bold', fontSize: 10 },
+    styles: { font: 'helvetica', fontSize: 9, cellPadding: 2, halign: 'center' },
+    columnStyles: { 
+      0: { cellWidth: width * 0.4, halign: isArabic ? 'right' : 'left' }, 
+      1: { cellWidth: width * 0.2 }, 
+      2: { cellWidth: width * 0.2 }, 
+      3: { cellWidth: width * 0.2 } 
+    },
+    tableWidth: width,
+    margin: { left: x }
+  });
+  
+  const finalY = doc.lastAutoTable.finalY + 5;
+  doc.text(isArabic ? 'توقيع المدير: ___________' : 'Signature du Directeur: ___________', x, finalY);
+}
+
+function exportToExcel() {
+  const classItem = appData.classes.find(c => c.id === appData.currentClassId);
+  if (!classItem || appData.students.filter(s => s.classId === appData.currentClassId).length === 0) {
+    showAlert(appData.translations[appData.currentLanguage].noDataToExport, 'warning');
+    return;
+  }
+  
+  showLoading(true);
+  
+  try {
+    const t = appData.translations[appData.currentLanguage];
+    const students = appData.students.filter(s => s.classId === appData.currentClassId);
+    const isArabic = appData.currentLanguage === 'ar';
+    const excelData = [];
+    
+    excelData.push(['', '', '', t.schoolName]);
+    excelData.push(['', '', '', isArabic ? 'امتحان الفصل الثاني' : 'Deuxième Trimestre']);
+    excelData.push(['', '', '', t.classLabel + ': ' + classItem.name]);
+    excelData.push(['', '', '', '']);
+    
+    const subjectRow = [isArabic ? 'م' : '#'];
+    classItem.subjects.forEach(subject => {
+      subjectRow.push(subject.name[appData.currentLanguage]);
+    });
+    subjectRow.push(t.totalText);
+    subjectRow.push('MG');
+    excelData.push(subjectRow);
+    
+    students.forEach((student, index) => {
+      const row = [index + 1];
+      let total = 0, totalCoefficients = 0;
+      
+      classItem.subjects.forEach(subject => {
+        const grade = student.grades[subject.code] || 0;
+        total += grade * subject.coefficient;
+        totalCoefficients += subject.coefficient;
+        row.push(grade > 0 ? grade.toFixed(2) : '');
+      });
+      
+      const average = totalCoefficients > 0 ? total / totalCoefficients : 0;
+      row.push(total.toFixed(2));
+      row.push(average.toFixed(2));
+      excelData.push(row);
+    });
+    
+    const ws = XLSX.utils.aoa_to_sheet(excelData);
+    const colWidths = [{ wch: 4 }];
+    classItem.subjects.forEach(() => { colWidths.push({ wch: 4 }); });
+    colWidths.push({ wch: 6 }, { wch: 5 });
+    ws['!cols'] = colWidths;
+    
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, isArabic ? 'النتائج' : 'Resultats');
+    XLSX.writeFile(wb, (isArabic ? 'نتائج' : 'resultats') + '_' + classItem.name + '_' + classItem.number + '.xlsx');
+    
+    showAlert(t.exportSuccess, 'success');
+    
+  } catch (error) {
+    console.error('خطأ في تصدير Excel:', error);
+    showAlert(appData.translations[appData.currentLanguage].exportError + ': ' + error.message, 'danger');
+  } finally {
+    showLoading(false);
+  }
+}
+
+function exportSingleStudentPdf() {
+  const classItem = appData.classes.find(c => c.id === appData.currentClassId);
+  const position = parseInt(elements.singleStudentNumber.value);
+  
+  if (!classItem || !position || position < 1) { 
+    showAlert(appData.translations[appData.currentLanguage].searchNotFound, 'warning'); 
+    return; 
+  }
+  
+  const students = appData.students.filter(s => s.classId === appData.currentClassId);
+  if (position > students.length) { 
+    showAlert(appData.translations[appData.currentLanguage].searchNotFound, 'warning'); 
+    return; 
+  }
+  
+  showLoading(true);
+  
+  try {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const t = appData.translations[appData.currentLanguage];
+    const student = students[position - 1];
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const margin = 15;
+    const contentWidth = (pageWidth - 3 * margin) / 2;
+    
+    createVerticalStudentReportPdf(doc, student, classItem, margin, margin + 10, contentWidth, position);
+    doc.save((appData.currentLanguage === 'ar' ? 'نتيجة' : 'resultat') + '_' + (student.name || position) + '.pdf');
+    showAlert(t.exportSuccess, 'success');
+    
+  } catch (error) {
+    console.error('خطأ في تصدير PDF:', error);
+    showAlert(appData.translations[appData.currentLanguage].exportError + ': ' + error.message, 'danger');
+  } finally {
+    showLoading(false);
+  }
+}
+
+// ============================================
+// 🔍 دوال البحث
+// ============================================
+function performSearch() {
+  const position = elements.searchPosition.value.trim();
+  const subjectCode = elements.searchSubject.value;
+  const t = appData.translations[appData.currentLanguage];
+  
+  document.querySelectorAll('.search-highlight').forEach(el => { el.classList.remove('search-highlight'); });
+  
+  if (!position && !subjectCode) { 
+    showAlert(appData.currentLanguage === 'ar' ? 'الرجاء إدخال رقم الترتيب أو اختيار المادة' : 'Veuillez entrer le numéro ou choisir une matière', 'warning'); 
+    return; 
+  }
+  
+  let found = false;
+  
+  if (position) {
+    const classItem = appData.classes.find(c => c.id === appData.currentClassId);
+    if (classItem) {
+      const classStudents = appData.students.filter(s => s.classId === appData.currentClassId);
+      const student = classStudents[parseInt(position) - 1];
+      
+      if (student) {
+        const row = document.querySelector('tr[data-student-id="' + student.id + '"]');
+        if (row) {
+          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          
+          if (subjectCode) {
+            const cell = row.querySelector('.grade-input[data-subject="' + subjectCode + '"]');
+            if (cell) { 
+              cell.classList.add('search-highlight'); 
+              cell.focus(); 
+              found = true; 
+            }
+          } else { 
+            row.classList.add('search-highlight'); 
+            found = true; 
+          }
+          
+          elements.clearSearchBtn.style.display = 'inline-block';
+        }
+      }
+    }
+  }
+  
+  if (!found) { showAlert(t.searchNotFound, 'warning'); }
+}
+
+function clearSearch() {
+  elements.searchPosition.value = '';
+  elements.searchSubject.value = '';
+  document.querySelectorAll('.search-highlight').forEach(el => { el.classList.remove('search-highlight'); });
+  elements.clearSearchBtn.style.display = 'none';
+}
+
+function updateSearchSubjects() {
+  const classItem = appData.classes.find(c => c.id === appData.currentClassId);
+  const select = elements.searchSubject;
+  const t = appData.translations[appData.currentLanguage];
+  
+  select.innerHTML = '<option value="">' + t.searchSubjectAll + '</option>';
+  
+  if (classItem) {
+    classItem.subjects.forEach(subject => {
+      const subjectName = subject.name[appData.currentLanguage] || subject.name.ar;
+      const option = document.createElement('option');
+      option.value = subject.code;
+      option.textContent = subjectName + ' (' + subject.abbr + ')';
+      select.appendChild(option);
+    });
+  }
+}
+
+// ============================================
+// 🎨 دوال مساعدة
+// ============================================
+function showLoading(show) { 
+  elements.loading.style.display = show ? 'block' : 'none'; 
+}
+
+function showAlert(message, type) {
+  const alertDiv = document.createElement('div');
+  alertDiv.className = 'alert alert-' + type + ' alert-dismissible fade show position-fixed';
+  alertDiv.style.cssText = 'top: 20px; right: 20px; left: 20px; z-index: 9999; max-width: 400px; margin: 0 auto; box-shadow: 0 4px 12px rgba(0,0,0,0.15);';
+  alertDiv.innerHTML = message + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+  document.body.appendChild(alertDiv);
+  setTimeout(() => { if (alertDiv.parentNode) { alertDiv.remove(); } }, 5000);
+  alertDiv.querySelector('.btn-close').addEventListener('click', function() { alertDiv.remove(); });
+}
+</script>
+</body>
+</html>
